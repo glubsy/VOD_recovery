@@ -56,6 +56,23 @@ def test_regexes():
 
 class TestTwitchRegex(TestCase):
 
+  def test_id_longer_than_ten_digits(self):
+    filename = "20260101 [author] title [best][123456789012].mp4"
+    scanner = TwitchScanner()
+
+    self.assertTrue(scanner.match(".", filename))
+    self.assertIn("123456789012", scanner.store)
+    self.assertNotIn("1234567890", scanner.store)
+
+  def test_subtitle_id_longer_than_ten_digits(self):
+    filename = "20260101_123456789012.json"
+    scanner = TwitchScanner()
+
+    self.assertTrue(scanner.match(".", filename))
+    self.assertIn("123456789012", scanner.store)
+    self.assertNotIn("1234567890", scanner.store)
+    self.assertEqual(filename, scanner.store["123456789012"][1][0].name)
+
   def test_multiple_ids(self):
     # All Ids should be detected
     filename = "20220210 [Matsuro Meru] EAT EAT EAT EAT EAT nuggie & appo juice #016 [270]_v1293952620_v1294022479.mp4"
