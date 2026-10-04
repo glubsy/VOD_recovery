@@ -455,8 +455,8 @@ def parse_args(args):
     help='Type of compression to use')
   parser.add_argument(
     '--service', metavar='SERV', type=str,
-    choices=["youtube", "twitch", "all"], default="all",
-    help='Services to scrape for.')
+    choices=["youtube", "twitch"], required=True,
+    help='Service to scan and download subtitles from.')
   parser.add_argument(
     '--output-path', metavar='OUTPATH', type=str, default=None,
     help='A directory where to put all downloaded subtitles.')
@@ -526,14 +526,6 @@ def main(args=None) -> int:
     print("Supplied path doesn't exist.")
     return 1
 
-  yt_downloader_path = getenv("YTDL")
-  if not yt_downloader_path:
-    print("No Youtube downloader found in env variable \"YTDL\"!")
-
-  twitch_downloader_path = getenv("TDCLI")
-  if not twitch_downloader_path:
-    print("No Twitch downloader found in env variable \"TDCLI\"!")
-
   if pargs.mode == "download":
     output_path = Path(pargs.output_path) if pargs.output_path is not None \
       else Path()
@@ -554,81 +546,74 @@ def main(args=None) -> int:
         "directory instead.")
       output_path = Path()
 
-    # HACK it is important that Twitch handler be first because Youtube's 
-    # regex is greedier and would return too many false positives
-    services: List[ProcessHandler] = []
-
-    if pargs.service in ("twitch", "all"):
-      services.append(TwitchHandler(
-          cookies=pargs.cookies, 
-          process_path=twitch_downloader_path,
-          ignored=ignored_set
-        )
+    if pargs.service == "twitch":
+      downloader_path = getenv("TDCLI")
+      if not downloader_path:
+        print("No Twitch downloader found in env variable \"TDCLI\"!")
+      search: ProcessHandler = TwitchHandler(
+        cookies=pargs.cookies,
+        process_path=downloader_path,
+        ignored=ignored_set
       )
-    if pargs.service in ("youtube", "all"):
-      services.append(YoutubeHandler(
-          cookies=pargs.cookies, 
-          process_path=yt_downloader_path,
-          ignored=ignored_set
-        )
+    else:
+      downloader_path = getenv("YTDL")
+      if not downloader_path:
+        print("No Youtube downloader found in env variable \"YTDL\"!")
+      search = YoutubeHandler(
+        cookies=pargs.cookies,
+        process_path=downloader_path,
+        ignored=ignored_set
       )
 
     for root, f in crawl_files(supplied_path, filter_re=filter_dir_re):
-      for search in services:
-        if search.scanner.match(root, f):
-          log.debug(f"{search.service_name} videoId found in {f}.")
-          # Optimization: we had a match, skip any other lookup
-          break
-        else:
-          log.debug(f"No {search.service_name} videoId found in {f}.")
+      if search.scanner.match(root, f):
+        log.debug(f"{search.service_name} videoId found in {f}.")
+      else:
+        log.debug(f"No {search.service_name} videoId found in {f}.")
 
-    for search in services:
-      print(f"Found {len(search.to_download)} {search.service_name} videoIds to download: ")
-      for _id, _ in search.to_download.items():
-        print(_id)
+    print(f"Found {len(search.to_download)} {search.service_name} videoIds to download: ")
+    for _id, _ in search.to_download.items():
+      print(_id)
 
-      log.debug(
-        f"{len(search.scanner.store.keys())} files found by regexes: ")
+    log.debug(
+      f"{len(search.scanner.store.keys())} files found by regexes: ")
 
-      # FIXME This assumes the logger has a FileHandler
-      with open(log.handlers[0].baseFilename, 'a') as f:
-        # Avoid printing to stdout, only to log file instead
-        original_stdout = sys.stdout
-        sys.stdout = f
-        pprint(search.scanner.store)
-        sys.stdout = original_stdout
+    # FIXME This assumes the logger has a FileHandler
+    with open(log.handlers[0].baseFilename, 'a') as f:
+      # Avoid printing to stdout, only to log file instead
+      original_stdout = sys.stdout
+      sys.stdout = f
+      pprint(search.scanner.store)
+      sys.stdout = original_stdout
 
-      log.debug(
-        f"{len(search.to_download)} {search.service_name} subs to download:\n" +
-        '\n'.join(f'{id}: {paths}' for id, paths in search.to_download.items())
-      )
+    log.debug(
+      f"{len(search.to_download)} {search.service_name} subs to download:\n" +
+      '\n'.join(f'{id}: {paths}' for id, paths in search.to_download.items())
+    )
 
-      if len(search.to_download) == 0:
-        continue
+    if len(search.to_download) == 0 or pargs.dry_run:
+      return 0
 
-      if pargs.dry_run:
-        continue
+    downloaded, compressed, failed = search.download(
+      compression=pargs.compression,
+      out_path=output_path,
+      remove_compressed=pargs.remove_compressed
+    )
 
-      downloaded, compressed, failed = search.download(
-        compression=pargs.compression,
-        out_path=output_path,
-        remove_compressed=pargs.remove_compressed
-      )
+    print(
+      f"Successfully downloaded {len(downloaded)} / "
+      f"{len(search.to_download)} subtitle files."
+    )
 
-      print(
-        f"Successfully downloaded {len(downloaded)} / "
-        f"{len(search.to_download)} subtitle files."
-      )
+    if len(failed) > 0:
+      print("Failed getting subtitles for these ids:")
+      for fail in failed:
+        print(fail)
 
-      if len(failed) > 0:
-        print("Failed getting subtitles for these ids:")
-        for fail in failed:
-          print(fail)
-
-      if len(downloaded) != len(compressed):
-        print("Subs that failed to compress:")
-        for s in [_s for _s in downloaded if _s not in compressed]:
-          print(s)
+    if len(downloaded) != len(compressed):
+      print("Subs that failed to compress:")
+      for s in [_s for _s in downloaded if _s not in compressed]:
+        print(s)
 
   elif pargs.mode == "compress":
     for c in compress_subs(

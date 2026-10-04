@@ -43,7 +43,7 @@ Their API is now behind paywall as of 2025.
 Scan a given directory for Youtube and Twitch video files (looking for Id in file names) and download subtitles for each found video.
 
 ```shell
-usage: subs.py [-h] --mode MODE [--compression ALGO] [--service SERV] [--output-path OUTPATH] [--exclude-regex EXCLUDE] [--remove-compressed] [--cookies COOKIES] [--log-level LOG-LEVEL] PATH
+usage: subs.py [-h] --mode MODE [--compression ALGO] --service SERV [--output-path OUTPATH] [--exclude-regex EXCLUDE] [--remove-compressed] [--cookies COOKIES] [--log-level LOG-LEVEL] PATH
 
 Download subtitles, or compress subtitles already present on disk.
 
@@ -55,7 +55,7 @@ options:
   -h, --help            show this help message and exit
   --mode MODE           download or compress
   --compression ALGO    Type of compression to use
-  --service SERV        Services to scrape for.
+  --service SERV        Service to scan and download subtitles from: youtube or twitch.
   --output-path OUTPATH
                         A directory where to put all downloaded subtitles.
   --exclude-regex EXCLUDE
@@ -89,17 +89,21 @@ export TDCLI="/path/to/TwitchDownloaderCLI"
 export YTDL="/path/to/yt-dlp"
 ```
 
-Download subtitles for each video Id found in `/target` and all its subdirectories:
+Download YouTube subtitles for each video Id found in `/target` and all its subdirectories:
 ```shell
-python ./subs.py --mode "download" --remove-compressed --cookies ~/Cookies/cookies.txt /target
+python ./subs.py --mode "download" --service youtube --remove-compressed --cookies ~/Cookies/cookies.txt /target
 ```
 
 The `"compress"` mode is not very useful, as it is equivalent to calling your preferred compression program on all JSON files, i.e. `bzip2 **/*.json`. It is kept as convenience in case of a crash mid-process, to rerun the same logic.
 
 Example:
 ```shell
-subs.py --mode "download" --remove-compressed --log-level DEBUG --exclude-regex ".*/excluded/.*|.*/another_excluded/.*" /path/to/downloaded_videos
+subs.py --mode "download" --service twitch --remove-compressed --log-level DEBUG --exclude-regex ".*/excluded/.*|.*/another_excluded/.*" /path/to/downloaded_videos
 ```
+
+Only one service can be selected per run. Point each run at files belonging to
+that service, since filename patterns alone cannot reliably distinguish every
+numeric Twitch ID from every possible YouTube ID.
 
 ### TODO
 
