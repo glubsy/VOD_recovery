@@ -25,7 +25,7 @@ if [[ ! -e "${config_file}" ]]; then
 fi
 source "${config_file}"
 
-MAX_TIME_DIFF=8  	# minutes
+MAX_TIME_DIFF=3  	# minutes
 TS_EXT="ts"  		# file extension to look for
 VERBOSE=true  		# Set to true to log files that are not ready for processing
 
