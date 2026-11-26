@@ -32,6 +32,7 @@ class TwitchDownloaderCLI():
       "chatdownload",
       "--banner", "false",
       "--collision", "exit",
+      "--threads", "1",  # https://github.com/lay295/TwitchDownloader/issues/1685
       "--id", videoId,
       "-E",
       "-o", str(output_path)
